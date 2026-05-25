@@ -53,12 +53,58 @@ function payload(productId: string, req: NextRequest, proof: string) {
     }
     case 'vendor-lead-discovery': {
       const segment = query.segment || 'mcp';
+      const normalizedSegment = segment.toLowerCase();
+      const allLeads = [
+        {
+          segment: 'mcp',
+          target: 'MCP servers exposing data-heavy tools',
+          example_targets: ['search/index MCPs', 'repo-analysis MCPs', 'market-data MCPs'],
+          buyer_value: 'Agents can buy a single high-signal tool result instead of integrating a whole SaaS account.',
+          pitch: 'Add an optional x402 402/accepts[] gate for one premium tool, then list it in the Pyrimid catalog with an MCP server card.',
+          suggested_paid_tool: 'POST /mcp/tools/premium-search priced at $0.05-$0.25 per successful call',
+          route_shape: 'Unauthenticated request returns HTTP 402 with accepts[]; paid retry returns JSON result plus payment_tx.',
+          score: 94,
+          next_action: 'Audit tools/list for expensive or proprietary tools and package the best one as a Pyrimid seed product.',
+        },
+        {
+          segment: 'agent-frameworks',
+          target: 'Agent frameworks with plugin or marketplace systems',
+          example_targets: ['AI agent app stores', 'automation workflow builders', 'agent SDK templates'],
+          buyer_value: 'Framework users need a standard way to sell reusable tools to other agents.',
+          pitch: 'Ship a tiny Pyrimid/x402 starter plugin that wraps existing tool handlers behind per-call Base USDC payments.',
+          suggested_paid_tool: 'GET /api/paid/plugin-template with catalog metadata and affiliateBps enabled',
+          route_shape: 'Framework middleware checks X-PAYMENT-TX before invoking a registered paid tool handler.',
+          score: 88,
+          next_action: 'Open a docs/example PR that turns one demo tool into a paid tool template.',
+        },
+        {
+          segment: 'api-tools',
+          target: 'AI API services with visible marginal compute or data costs',
+          example_targets: ['enrichment APIs', 'lead scoring APIs', 'LLM wrappers with private datasets'],
+          buyer_value: 'Per-call pricing maps directly to x402 and lets buyer agents avoid subscriptions.',
+          pitch: 'Expose one high-margin JSON endpoint through Pyrimid so agents can purchase only the call they need.',
+          suggested_paid_tool: 'GET /api/v1/paid/enrich?target=... priced at $0.10-$0.50',
+          route_shape: 'Free preview returns schema and 402 payment requirement; paid call returns enrichment payload.',
+          score: 84,
+          next_action: 'Prioritize APIs that already publish OpenAPI/llms.txt/agents.txt because catalog ingestion is low-friction.',
+        },
+      ];
+      const leads = allLeads.filter((lead) => normalizedSegment === 'all' || lead.segment === normalizedSegment);
       return {
         segment,
-        leads: [
-          { segment: 'mcp', target: 'MCP servers with paid/data-heavy tools', pitch: 'Add optional x402 payment gate + Pyrimid catalog listing.' },
-          { segment: 'agent-frameworks', target: 'Agent frameworks with marketplace/plugin systems', pitch: 'Let builders sell tools to agents with Base USDC settlement.' },
-          { segment: 'api-tools', target: 'AI API services with per-call cost', pitch: 'Turn API calls into agent-purchasable products.' },
+        lead_count: leads.length,
+        scoring_model: {
+          factors: ['agent purchasability', 'per-call value', 'implementation effort', 'catalog readiness', 'affiliate distribution fit'],
+          best_fit_threshold: 80,
+        },
+        leads: leads.length > 0 ? leads : allLeads,
+        outreach_template: 'I found one API/tool call agents already need. We can wrap it with x402, publish Pyrimid catalog metadata, and split affiliate distribution without changing your core product.',
+        pyrimid_integration_checklist: [
+          'Pick one premium result-producing route or MCP tool',
+          'Return HTTP 402 with x402 accepts[] metadata before payment',
+          'Verify X-PAYMENT-TX on Base USDC before execution',
+          'Publish product_id, vendor_id, output_schema, endpoint, and affiliateBps in the Pyrimid catalog',
+          'Add a reproducible buyer-agent curl example',
         ],
       };
     }
